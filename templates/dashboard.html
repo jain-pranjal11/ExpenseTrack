@@ -1,0 +1,432 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Dashboard - ExpenseTrack
+{% endblock %}
+
+{% block page_heading %}Financial Dashboard{% endblock %}
+{% block page_subtitle %}Track your income, expenses and financial activity.{% endblock %}
+
+{% block content %}
+
+<style>
+    /* Dashboard summary cards */
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 18px;
+        margin: 25px 0;
+    }
+
+    .summary-card {
+        background: white;
+        padding: 22px;
+        border-radius: 14px;
+        border: 1px solid #e8edf3;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+        min-width: 0;
+    }
+
+    .summary-card .card-label {
+        color: #64748b;
+        font-size: 14px;
+        margin-bottom: 12px;
+    }
+
+    .summary-card h2 {
+        font-size: 24px;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .income-card { border-left: 4px solid #16a34a; }
+    .expense-card { border-left: 4px solid #ef4444; }
+    .balance-card { border-left: 4px solid #3b82f6; }
+    .transaction-card { border-left: 4px solid #f59e0b; }
+
+    .income-card h2 { color: #16a34a; }
+    .expense-card h2 { color: #dc2626; }
+    .balance-card h2 { color: #2563eb; }
+    .transaction-card h2 { color: #d97706; }
+
+    /* Dashboard chart sections */
+    .dashboard-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        gap: 20px;
+        margin: 25px 0;
+    }
+
+    .dashboard-panel {
+        background: white;
+        padding: 22px;
+        border-radius: 14px;
+        border: 1px solid #e8edf3;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+        min-width: 0;
+    }
+
+    .dashboard-panel h3 {
+        margin: 0 0 20px;
+        color: #1e293b;
+        font-size: 17px;
+    }
+
+    .chart-container {
+        position: relative;
+        width: 100%;
+        height: 300px;
+    }
+
+    .chart-empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
+.chart-empty-state h4 {
+    color: #334155;
+    margin: 12px 0 5px;
+}
+
+.chart-empty-state p {
+    color: #64748b;
+    font-size: 13px;
+    max-width: 280px;
+    line-height: 1.6;
+}
+
+.chart-empty-state a {
+    display: inline-block;
+    background: #2563eb;
+    color: white;
+    padding: 10px 16px;
+    border-radius: 7px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+}
+    /* Table sections */
+    .table-panel {
+        background: white;
+        padding: 22px;
+        margin: 22px 0;
+        border-radius: 14px;
+        border: 1px solid #e8edf3;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
+    }
+
+    .table-panel h3 {
+        margin-top: 0;
+        color: #1e293b;
+    }
+
+    .table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .dashboard-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 350px;
+    }
+
+    .dashboard-table th,
+    .dashboard-table td {
+        padding: 13px 15px;
+        text-align: left;
+        border-bottom: 1px solid #edf0f4;
+    }
+
+    .dashboard-table th {
+        background: #f8fafc;
+        color: #475569;
+        font-size: 13px;
+    }
+
+    .dashboard-table td {
+        color: #334155;
+        font-size: 14px;
+    }
+
+    .dashboard-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .empty-state {
+        color: #64748b;
+        padding: 15px 0;
+    }
+
+    /* Responsive design */
+    @media (max-width: 1100px) {
+        .summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .dashboard-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .summary-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .summary-card {
+            padding: 18px;
+        }
+
+        .summary-card h2 {
+            font-size: 22px;
+        }
+
+        .dashboard-panel,
+        .table-panel {
+            padding: 16px;
+        }
+
+        .chart-container {
+            height: 260px;
+        }
+    }
+</style>
+
+<!-- Financial Summary Cards -->
+<div class="summary-grid">
+
+    <div class="summary-card income-card">
+        <div class="card-label">Total Income</div>
+        <h2>₹{{ "%.2f"|format(total_income) }}</h2>
+    </div>
+
+    <div class="summary-card expense-card">
+        <div class="card-label">Total Expenses</div>
+        <h2>₹{{ "%.2f"|format(total_expenses) }}</h2>
+    </div>
+
+    <div class="summary-card balance-card">
+        <div class="card-label">Remaining Balance</div>
+        <h2>₹{{ "%.2f"|format(balance) }}</h2>
+    </div>
+
+    <div class="summary-card transaction-card">
+        <div class="card-label">Total Transactions</div>
+        <h2>{{ total_transactions }}</h2>
+    </div>
+
+</div>
+
+<!-- Charts -->
+<div class="dashboard-grid">
+
+    <div class="dashboard-panel">
+        <h3>Monthly Financial Overview</h3>
+        <div class="chart-container">
+            <canvas id="monthlyChart"></canvas>
+        </div>
+    </div>
+
+    <div class="dashboard-panel">
+    <h3>Expense Distribution by Category</h3>
+
+    <div class="chart-container">
+
+        {% if category_totals and (category_totals|sum > 0) %}
+
+            <canvas id="categoryChart"></canvas>
+
+        {% else %}
+
+            <div class="chart-empty-state">
+                <div style="font-size: 38px;">📊</div>
+
+                <h4>No Expense Data Yet</h4>
+
+                <p>
+                    Add an expense transaction to see
+                    your category-wise spending distribution.
+                </p>
+
+                <a href="{{ url_for('add_transaction') }}">
+                    + Add Expense
+                </a>
+            </div>
+
+        {% endif %}
+
+    </div>
+</div>
+
+</div>
+
+<!-- Monthly Summary -->
+<div class="table-panel">
+    <h3>Monthly Summary</h3>
+
+    {% if monthly_summary %}
+    <div class="table-wrapper">
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Month</th>
+                    <th>Income</th>
+                    <th>Expenses</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in monthly_summary %}
+                <tr>
+                    <td>{{ item['month'] }}</td>
+                    <td>₹{{ "%.2f"|format(item['income']) }}</td>
+                    <td>₹{{ "%.2f"|format(item['expenses']) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No monthly data available.</p>
+    {% endif %}
+</div>
+
+<!-- Category Summary -->
+<div class="table-panel">
+    <h3>Category-wise Expenses</h3>
+
+    {% if category_summary %}
+    <div class="table-wrapper">
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Total Expense</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in category_summary %}
+                <tr>
+                    <td>{{ item['category'] }}</td>
+                    <td>₹{{ "%.2f"|format(item['total']) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No expense records available.</p>
+    {% endif %}
+</div>
+
+<!-- Chart Data -->
+<div id="chart-data"
+     data-months='{{ monthly_labels | tojson }}'
+     data-income='{{ monthly_income | tojson }}'
+     data-expenses='{{ monthly_expenses | tojson }}'
+     data-categories='{{ category_labels | tojson }}'
+     data-category-totals='{{ category_totals | tojson }}'>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Read chart data from HTML attributes
+    const chartData = document.getElementById("chart-data");
+
+    const monthlyLabels = JSON.parse(chartData.dataset.months);
+    const monthlyIncome = JSON.parse(chartData.dataset.income);
+    const monthlyExpenses = JSON.parse(chartData.dataset.expenses);
+
+    const categoryLabels = JSON.parse(chartData.dataset.categories);
+    const categoryTotals = JSON.parse(chartData.dataset.categoryTotals);
+
+    // Monthly Income and Expense Chart
+    const monthlyContext = document.getElementById("monthlyChart");
+
+    new Chart(monthlyContext, {
+        type: "bar",
+        data: {
+            labels: monthlyLabels,
+            datasets: [
+                {
+                    label: "Income",
+                    data: monthlyIncome,
+                    backgroundColor: "#16a34a",
+                    borderRadius: 6
+                },
+                {
+                    label: "Expenses",
+                    data: monthlyExpenses,
+                    backgroundColor: "#ef4444",
+                    borderRadius: 6
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: "top"
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+
+    // Category-wise Expense Chart
+    const categoryContext = document.getElementById("categoryChart");
+
+    if (categoryContext && categoryTotals.some(value => value > 0)) {
+
+        new Chart(categoryContext, {
+            type: "doughnut",
+            data: {
+            labels: categoryLabels,
+            datasets: [{
+                label: "Expenses",
+                data: categoryTotals,
+                backgroundColor: [
+                    "#ff6384",
+                    "#36a2eb",
+                    "#ffce56",
+                    "#4bc0c0",
+                    "#9966ff",
+                    "#ff9f40"
+                ],
+                borderWidth: 2,
+                borderColor: "#ffffff"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: "bottom"
+                }
+            }
+        }
+    });
+
+}
+</script>
+
+{% endblock %}
