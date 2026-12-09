@@ -1,3 +1,4 @@
+import os
 
 from flask import (
     Flask, render_template, request,
@@ -10,7 +11,11 @@ import math
 
 app = Flask(__name__)
 
-app.secret_key = "expense-track-development-key"
+# app.secret_key = "expense-track-development-key"
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "expense-track-development-key"
+)
 
 create_table()
 
@@ -92,7 +97,7 @@ def add_transaction():
         conn.execute("""
             INSERT INTO transactions
             (title, amount, category, type, date, description)
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s)
         """, data)
 
         conn.commit()
@@ -119,13 +124,13 @@ def transactions():
     params = []
 
     if selected_type in ["Income", "Expense"]:
-        query += " AND type = ?"
+        query += " AND type = %s"
         params.append(selected_type)
     else:
         selected_type = ""
 
     if selected_category in CATEGORIES:
-        query += " AND category = ?"
+        query += " AND category = %s"
         params.append(selected_category)
     else:
         selected_category = ""
@@ -156,7 +161,7 @@ def edit_transaction(transaction_id):
     conn = get_db_connection()
 
     transaction = conn.execute(
-        "SELECT * FROM transactions WHERE id = ?",
+        "SELECT * FROM transactions WHERE id = %s",
         (transaction_id,)
     ).fetchone()
 
@@ -182,13 +187,13 @@ def edit_transaction(transaction_id):
 
         conn.execute("""
             UPDATE transactions
-            SET title = ?,
-                amount = ?,
-                category = ?,
-                type = ?,
-                date = ?,
-                description = ?
-            WHERE id = ?
+            SET title = %s,
+                amount = %s,
+                category = %s,
+                type = %s,
+                date = %s,
+                description = %s
+            WHERE id = %s
         """, data + (transaction_id,))
 
         conn.commit()
@@ -212,7 +217,7 @@ def delete_transaction(transaction_id):
     conn = get_db_connection()
 
     cursor = conn.execute(
-        "DELETE FROM transactions WHERE id = ?",
+        "DELETE FROM transactions WHERE id = %s",
         (transaction_id,)
     )
 
@@ -236,39 +241,39 @@ def dashboard():
 
     # 1. Calculate total income
     total_income = conn.execute("""
-        SELECT COALESCE(SUM(amount), 0)
-        FROM transactions
-        WHERE type = 'Income'
-    """).fetchone()[0]
+    SELECT COALESCE(SUM(amount), 0) AS total_income
+    FROM transactions
+    WHERE type = 'Income'
+    """).fetchone()["total_income"]
 
     # 2. Calculate total expenses
     total_expenses = conn.execute("""
-        SELECT COALESCE(SUM(amount), 0)
-        FROM transactions
-        WHERE type = 'Expense'
-    """).fetchone()[0]
+    SELECT COALESCE(SUM(amount), 0) AS total_expenses
+    FROM transactions
+    WHERE type = 'Expense'
+    """).fetchone()["total_expenses"]
 
     # 3. Calculate remaining balance
     balance = total_income - total_expenses
 
     # 4. Count all transactions
     total_transactions = conn.execute("""
-        SELECT COUNT(*)
-        FROM transactions
-    """).fetchone()[0]
+    SELECT COUNT(*) AS total_transactions
+    FROM transactions
+    """).fetchone()["total_transactions"]
 
     # 5. Monthly income and expense summary
     monthly_summary = conn.execute("""
-        SELECT
-            strftime('%Y-%m', date) AS month,
-            SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) AS income,
-            SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) AS expenses
-        FROM transactions
-        GROUP BY strftime('%Y-%m', date)
-        ORDER BY month DESC
-        LIMIT 6
+    SELECT
+        TO_CHAR(TO_DATE(date, 'YYYY-MM-DD'), 'YYYY-MM') AS month,
+        SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) AS income,
+        SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) AS expenses
+    FROM transactions
+    GROUP BY TO_CHAR(TO_DATE(date, 'YYYY-MM-DD'), 'YYYY-MM')
+    ORDER BY month DESC
+    LIMIT 6
     """).fetchall()
-
+    
     # 6. Category-wise expense summary
     category_summary = conn.execute("""
         SELECT
@@ -319,4 +324,4 @@ def dashboard():
     )
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)

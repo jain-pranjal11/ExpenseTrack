@@ -1,13 +1,25 @@
 
-import sqlite3
+import os
+import psycopg
+from psycopg.rows import dict_row
+from dotenv import load_dotenv
 
-# Function to connect with database
+# Load environment variables from .env
+load_dotenv()
+
+
+# Function to connect with Neon PostgreSQL
 def get_db_connection():
 
-    conn = sqlite3.connect("database/expenses.db")
+    database_url = os.environ.get("DATABASE_URL")
 
-    # Return rows as dictionary-like objects
-    conn.row_factory = sqlite3.Row
+    if not database_url:
+        raise RuntimeError("DATABASE_URL is not configured.")
+
+    conn = psycopg.connect(
+        database_url,
+        row_factory=dict_row
+    )
 
     return conn
 
@@ -19,9 +31,9 @@ def create_table():
 
     conn.execute("""
         CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             title TEXT NOT NULL,
-            amount REAL NOT NULL,
+            amount DOUBLE PRECISION NOT NULL,
             category TEXT NOT NULL,
             type TEXT NOT NULL,
             date TEXT NOT NULL,
@@ -30,10 +42,9 @@ def create_table():
     """)
 
     conn.commit()
-
     conn.close()
 
 
 if __name__ == "__main__":
     create_table()
-    print("Database and table created successfully!")
+    print("PostgreSQL database and table created successfully!")
